@@ -48,15 +48,16 @@ class AiTestingChat extends Command
                 $questions->push($onlyQuestion);
             }
 
-            $id  = str_shuffle(Carbon::now()->timestamp.Str::replace('-', '', Str::uuid7()->toString()));
+            $id = str_shuffle(Carbon::now()->timestamp . Str::replace('-', '', Str::uuid7()->toString()));
             $rTest = new ProgressBar(new ConsoleOutput(), $questions->count());
-            $questions->each(function ($question) use (&$rTest, $log,$id) {
+            $questions->each(function ($question) use (&$rTest, $log, $id) {
                 echo ">User:\t {$question}\n";
                 $log->start();
                 $log->insert("User:\t{$question}");
-                $response = BaseAgent::make($id, $log)->prompt($question);
-                $step =json_encode($response->steps,true);
-                //$log->insert( "STEP:\t{$step}");
+                $response = (new BaseAgent($id, $log))
+                    ->forParticipant((object)["custom_id" => $id])
+                    ->prompt($question);
+                dd($response);
                 $log->insert("Assistant:\n{$response}");
                 $log->end();
                 $rTest->advance();
@@ -65,7 +66,7 @@ class AiTestingChat extends Command
 
         } catch (\Exception $exception) {
             dd($exception);
-            echo $exception->getMessage();
+            echo "Eccezione: " . $exception->getMessage();
         }
     }
 }

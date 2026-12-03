@@ -9,6 +9,7 @@ use App\Utility\LogAi;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Model;
 use Laravel\Ai\Attributes\Provider;
+use Laravel\Ai\Concerns\RemembersConversations;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\Conversational;
 use Laravel\Ai\Contracts\HasMiddleware;
@@ -35,13 +36,15 @@ const instructions = [
 #[Model('deepseek-flash')]
 class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware
 {
-    use Promptable;
+    use Promptable,RemembersConversations;
 
     protected string $custom_id;
+    protected LogAi $log;
 
     public function __construct(string $custom_id, LogAi $logAi)
     {
         $this->custom_id = $custom_id;
+        $this->log = $logAi;
     }
 
 
@@ -69,7 +72,17 @@ class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware
      */
     public function messages(): iterable
     {
-        return [];
+        $messages = [];
+        $this->log->insert("MESSAGES() INVOCATO");
+
+        $this->log->insert("Numero messaggi: " . count($messages));
+
+        foreach ($messages as $message) {
+            $this->log->insert(
+                "Role: {$message->role} | Content: {$message->content}"
+            );
+        }
+        return $messages;
     }
 
     /**
