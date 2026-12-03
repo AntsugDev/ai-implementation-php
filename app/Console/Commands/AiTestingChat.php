@@ -28,7 +28,7 @@ class AiTestingChat extends Command
     public function handle()
     {
         try {
-            //
+            echo "Start ... \n";
 
             $log = new LogAi(isType: false);
             $count = DatasetModel::query()->count();
@@ -51,6 +51,7 @@ class AiTestingChat extends Command
             $id  = str_shuffle(Carbon::now()->timestamp.Str::replace('-', '', Str::uuid7()->toString()));
             $rTest = new ProgressBar(new ConsoleOutput(), $questions->count());
             $questions->each(function ($question) use (&$rTest, $log,$id) {
+                echo ">User:\t {$question}\n";
                 $log->start();
                 $log->insert("User:\t{$question}");
                 $response = BaseAgent::make($id, $log)->prompt($question);

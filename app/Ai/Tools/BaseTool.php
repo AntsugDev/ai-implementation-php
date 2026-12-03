@@ -6,6 +6,7 @@ use App\Models\DatasetModel;
 use App\Utility\LogAi;
 use Carbon\Carbon;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -40,50 +41,84 @@ class BaseTool implements Tool
     public function handle(Request $request): Stringable|string
     {
         try {
-            $response = [];
             $data = $request->validate([
-                'products' => 'required|array',
-                'products.*.product' => 'string|required',
-                'products.*.qta' => 'integer|nullable',
+                'products' => 'required|array|min:1',
+                'products.*' => 'required|array:product,qta',
+                'products.*.product' => 'required|string',
+                'products.*.qta' => 'nullable|integer|min:1',
             ]);
-            $get = DatasetModel::where('prodotto', $data['product'])->get();
-            $responseAi = [];
-            if($get->count() === 0){
-                $responseAi[] = [
-                    "response" => "Product not found",
-                    "status" => 404,
-                    "error" => true
-                ];
-            }
-            DatasetModel::where( 'prodotto','like',  '%'.$data['product'].'%')->get()->each(function ($dataset) use($data,&$response, &$responseAi){
+            $products = $data['products'];
+            $productsCount = count($products);
+            $this->log->insert("Nr prodotti richiesti:\t{$productsCount}");
 
-                $qtaTotal = $dataset->quantita_scaffale+$dataset->quantita_magazzino;
-                $validRequest = $data['qta'] <= $qtaTotal;
-                $price = $dataset->prezzo;
-                $sconto =$dataset->sconto_percentuale > 0 ?  $dataset->sconto_percentuale/100 :0;
-                $priceScontato = $sconto > 0 ? ($price - ($price * $sconto / 100)) : $price;
-                $totale =   $price* $data['qta'];
-                $response[] = [
-                    "product_request" => $data['product'],
-                    "qta_request" => $data['qta'],
-                    "marca" => $dataset->marca,
-                    "prezzo" => $priceScontato,
-                    "totale" => $totale,
-                ];
-                $responseAi[] = [
-                    "response" => $validRequest ? "Richiesta soddisfatta" : "Le quantità richieste sono superiori a quelle presenti, si può procedere con la generazione del preventivo",
-                    "status" => $validRequest ? 200 : 406,
-                    "error" => !$validRequest,
-                    "marca" => $dataset->marca,
-                ];
-            });
-            $countData  = count($responseAi);
-            Cache::put($this->custom_id, $response, Carbon::now()->addMinutes(5));
-            $response =  "Questa è la risposta del controllo prodotto/quantità.\tLa ricerca ha fornito nr. {$countData} risultati:\t".json_encode($responseAi);
-            $this->log->insert("BaseTool response: " .$response."\n");
-            return $response;
+            $globalCollection = new Collection();
+            foreach ($products as $product) {
+                $dataProduct = $product['product'];
+                $dataQta = $product['qta'];
+                $dataset =  DatasetModel::where( 'prodotto','like',  "%{$dataProduct}%")->get();
+
+                if($dataset->count() === 0){
+                    $globalCollection->push([
+                        'prodotto_richiesto' => $dataProduct,
+                        'qta_richiesta' => $dataQta,
+                        'presente_a_catalogo' => 'SI',
+                        'qta_sufficiente' => false,
+                        'status' => 404,
+                        'prezzo' =>  0,
+                        'totale' =>  0,
+                        'note' => 'Non presente nel catalogo',
+                        'error' => true
+                    ]);
+                    continue;
+                }
+                if ($dataset->count() > 1) {
+                    $dataset = $dataset->filter(function($i) use($dataQta) {
+                        $qtaTotal = $i->quantita_scaffale + $i->quantita_magazzino;
+                        return $qtaTotal >= $dataQta;
+                    });
+                }
+
+                $dataset->each(function ($row) use($dataQta,$dataProduct, &$globalCollection) {
+                    $qtaTotal = $row->quantita_scaffale + $row->quantita_magazzino;
+                    $validRequest =$dataQta <= $qtaTotal;
+                    $price = $row->prezzo;
+                    $sconto = $row->sconto_percentuale > 0 ? $row->sconto_percentuale / 100 : 0;
+                    $priceScontato = $sconto > 0 ? ($price - ($price * $sconto / 100)) : $price;
+                    $totale = $price * $dataQta;
+                    $globalCollection->push([
+                        'prodotto_richiesto' => $dataProduct,
+                        'marca' => $row->marca,
+                        'qta_richiesta' => $dataQta,
+                        'presente_a_catalogo' => 'SI',
+                        'qta_sufficiente' => $validRequest,
+                        'status' => $validRequest ? 200 : 406,
+                        'prezzo' => $validRequest ? $priceScontato : 0,
+                        'totale' => $validRequest ? $totale : 0,
+                        'note' => $validRequest ? 'Acquistabile' : 'Non acquistabile',
+                        'error' => !$validRequest
+                    ]);
+                });
+
+            }
+            $response = [
+                "Per i prodotti richiesti è stata verificata la presenza in catalogo e se le quantità sono sufficienti."
+            ];
+            if ($globalCollection->filter(fn($i) => $i['error'])->count() > 0){
+                $response[] = "Risultano alcuni prodotti non presenti nel catalogo o presenti, ma le quantità disponibili sono inferiori a quelle richieste";
+            }
+            else {
+                $response[] = "L'esito è positivo.";
+            }
+            $response[] = "Di seguito i dati:";
+            $response [] = "\n".$globalCollection->toPrettyJson();
+            Cache::put($this->custom_id, $globalCollection, Carbon::now()->addMinutes(5));
+
+            $str_response = implode(" ", $response);
+            $this->log->insert('Base tool response :'.$str_response);
+
+            return  $str_response;
         } catch (\Exception $exception) {
-            return "Si è verificata un eccezione:{$exception->getMessage()}";
+            return $exception->getMessage();
         }
     }
 
@@ -92,10 +127,23 @@ class BaseTool implements Tool
      */
     public function schema(JsonSchema $schema): array
     {
+
         return [
-            'products' => $schema->array()->required()->description('Lista dei prodotti richiesti'),
-            "products.*.product" => $schema->string()->required()->description('Nome del prodotto'),
-            'products.*.qta' => $schema->integer()->nullable()->description('quantità del prodotto richiesto')->min(0),
+            'products' => $schema->array()
+                ->items(
+                    $schema->object(fn ($schema) => [
+                        'product' => $schema->string()
+                            ->required()
+                            ->description('Nome del prodotto'),
+
+                        'qta' => $schema->integer()
+                            ->min(1)
+                            ->required()
+                            ->description('Quantità del prodotto richiesto'),
+                    ])
+                )
+                ->required()
+                ->description('Lista dei prodotti richiesti'),
         ];
     }
 }

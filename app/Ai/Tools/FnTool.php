@@ -5,6 +5,7 @@ namespace App\Ai\Tools;
 use App\Models\DatasetModel;
 use App\Utility\LogAi;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Laravel\Ai\Contracts\Tool;
@@ -37,18 +38,22 @@ class FnTool implements Tool
     {
         try {
             $get = Cache::get($this->custom_id);
-            if(is_array($get)){
-                echo "\ncache ok\n";
-                $nr_preventivi = count($get);
-                $dati = json_encode($get, true);
-                $response =  "Si possono creare nr.{$nr_preventivi}, con i seguenti dati {$dati}";
+            if(!is_null($get)){
+                $filter = $get->filter(fn($f) => !$f['error']);
+                $nr_preventivi = $filter->count();
+                $dati = $filter->toPrettyJson();
+                $response =  "Sono stati estratti solamanete i prodotti che hanno passato la verifica (nr.{$nr_preventivi}) e sono pronti per la generazione dei preventivi possibili:\n{$dati}";
                 $this->log->insert("FnTool response: " .$response."\n");
+                Cache::forget($this->custom_id);
                 return $response;
-            }else
+            }else {
+                echo 'prco diod';
                 throw new \Exception("Non ci sono i dati necessari per creare il preventivo");
+            }
 
         } catch (\Exception $exception) {
-            return "Si è verificata un eccezione:{$exception->getMessage()}";
+            dd($exception);
+            return $exception->getMessage();
         }
     }
 

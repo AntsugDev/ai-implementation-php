@@ -25,17 +25,28 @@ class AiMiddle
      */
     public function handle(PendingStep $step, Closure $next)
     {
-        return $next($step)->then(function (StepResponse $response) {
-            $FinishReason = $response->finishReason;
-            $Tools = $response->toolCalls;
-            if (count($Tools) === 0 && $FinishReason !== FinishReason::Stop) {
-                throw new \Exception("Non esiste alcuna funzione da invocare, in quanto la richiesta non contiene i dati necessari");
-            }
-            $this->log->insert('Tools: ' . json_encode($Tools, true));
-            $this->log->insert('Finish Reason: ' . json_encode($FinishReason, true));
-            return $response;
-        });
+        try {
+            return $next($step)->then(function (StepResponse $response) {
+                $FinishReason = $response->finishReason;
+                $Tools = $response->toolCalls;
+                if (count($Tools) === 0 && $FinishReason !== FinishReason::Stop) {
+                    throw new \Exception("Non esiste alcuna funzione da invocare, in quanto la richiesta non contiene i dati necessari");
+                }
+                $nameTools = [];
+                array_map(function ($item) use (&$nameTools) {
+                    $nameTools[] = $item->name;
+                }, $Tools);
+                $this->log->insert('Tools: ' . implode("; ", $nameTools));
+                $this->log->insert('Finish Reason: ' . $FinishReason->value);
 
-        // return $next($step);
+                echo ">Reason: " . $FinishReason->value . "\n";
+                echo ">Tools: " . implode("; ", $nameTools) . "\n";
+
+
+                return $response;
+            });
+        } catch (\Exception $exception) {
+            return $exception->getMessage();
+        }
     }
 }
