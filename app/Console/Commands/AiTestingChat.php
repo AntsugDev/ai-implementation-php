@@ -5,17 +5,20 @@ namespace App\Console\Commands;
 use App\Ai\Agents\BaseAgent;
 use App\Models\DatasetModel;
 use App\Utility\Dataset;
+use App\Utility\LogAi;
 use Carbon\Carbon;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Laravel\Ai\Enums\Lab;
 use Laravel\Prompts\Output\ConsoleOutput;
 use Symfony\Component\Console\Helper\ProgressBar;
 use function Laravel\Ai\agent;
 
-#[Signature('ai-chat {--l=2} {--f=0}')]
+#[Signature('ai-chat {--l=2} {--f=0} {--q=?}')]
 #[Description('Command description')]
 class AiTestingChat extends Command
 {
@@ -25,30 +28,42 @@ class AiTestingChat extends Command
     public function handle()
     {
         try {
-            echo "Avvio test tool ai ... \n";
+            //
+
+            $log = new LogAi(isType: false);
             $count = DatasetModel::query()->count();
-            if($count === 0) {
+            if ($count === 0) {
                 (new Dataset())->run();
                 echo "Dataset completato ($count righe)\n";
                 sleep(1);
             }
-            echo "Ai call ... \n";
             $limit = intval($this->option('l'));
             $limitFake = intval($this->option('f'));
+            $onlyQuestion = $this->option('q');
 
-            $questions = DatasetModel::generate_questions($limit, $limitFake);
-            $rTest = new ProgressBar(new ConsoleOutput(),$questions->count());
-            $questions->each(function ($question) use(&$rTest){
-                Storage::disk('log')->append('chat_log.md',"**Start:".Carbon::now()->format('Y-m-d H:i:s')."**\n");
-                Storage::disk('log')->append('chat_log.md', "- *User*:{$question}");
-                $response = BaseAgent::make()->prompt($question);
-                Storage::disk('log')->append('chat_log.md', "- *Assistant*:\n  {$response}");
-                Storage::disk('log')->append('chat_log.md',"\n**End:".Carbon::now()->format('Y-m-d H:i:s')."**");
+            if ($onlyQuestion === '?')
+                $questions = DatasetModel::generate_questions($limit, $limitFake);
+            else {
+                $questions = new Collection();
+                $questions->push($onlyQuestion);
+            }
+
+            $id  = str_shuffle(Carbon::now()->timestamp.Str::replace('-', '', Str::uuid7()->toString()));
+            $rTest = new ProgressBar(new ConsoleOutput(), $questions->count());
+            $questions->each(function ($question) use (&$rTest, $log,$id) {
+                $log->start();
+                $log->insert("User:\t{$question}");
+                $response = BaseAgent::make($id, $log)->prompt($question);
+                $step =json_encode($response->steps,true);
+                //$log->insert( "STEP:\t{$step}");
+                $log->insert("Assistant:\n{$response}");
+                $log->end();
                 $rTest->advance();
             });
             $rTest->finish();
 
         } catch (\Exception $exception) {
+            dd($exception);
             echo $exception->getMessage();
         }
     }

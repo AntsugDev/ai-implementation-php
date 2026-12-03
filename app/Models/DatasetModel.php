@@ -50,6 +50,8 @@ class DatasetModel extends Model
                     }
 
                     $questions->push("Per il prodotto AAAAA si richiedono le quantità nr. 1");
+                    $questions->push("Vorrei fare un preventivo");
+                    $questions->push("Ciao");
 
                 }
                 return $questions;
