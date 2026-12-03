@@ -6,6 +6,7 @@ use App\Ai\Middleware\AiMiddle;
 use App\Ai\Tools\BaseTool;
 use App\Ai\Tools\FnTool;
 use App\Utility\LogAi;
+use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Model;
 use Laravel\Ai\Attributes\Provider;
 use Laravel\Ai\Contracts\Agent;
@@ -16,6 +17,7 @@ use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Enums\Lab;
 use Laravel\Ai\Events\InvokingTool;
 use Laravel\Ai\Messages\Message;
+use Laravel\Ai\PendingStep;
 use Laravel\Ai\Promptable;
 use Laravel\Ai\Providers\Tools\ProviderTool;
 use Stringable;
@@ -25,12 +27,13 @@ const instructions = [
     "Il tuo scopo è verificare se per i prodotti richiesti esistono e le quantità disponibili sono maggiori o uguali a quelle richieste.",
     "Una volta verificato per ogni prodotto sia presente a catalogo e che le quantità richieste sia sufficienti, genera il preventivo.",
     "Dai dati dell'elaborazione, per lo stesso prodotto potrebbero essere presenti più righe; in questo caso, genera il preventivo per tutte le possibili soluzioni.",
-    "Lo scopo è generare tanti preventi con tutti i prodotto richiesti, in modo da esporre il costo totale"
+    "Lo scopo è generare tanti preventi con tutti i prodotto richiesti, in modo da esporre il costo totale",
+    "Se nelle risposte delle funzionalità, trovi Eccezione o Stop, non continuare e termina con una risposta che contenga l'eccezione."
 ];
 
 #[Provider(Lab::DeepSeek)]
 #[Model('deepseek-flash')]
-class BaseAgent implements Agent, Conversational, HasTools, HasMiddleware
+class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware
 {
     use Promptable;
 

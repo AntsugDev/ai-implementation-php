@@ -2,10 +2,9 @@
 
 namespace App\Ai\Middleware;
 
+use App\Ai\Tools\FnTool;
 use App\Utility\LogAi;
 use Closure;
-use Illuminate\Support\Facades\Cache;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Gateway\StepResponse;
 use Laravel\Ai\PendingStep;
 use Laravel\Ai\Responses\Data\FinishReason;
@@ -14,10 +13,12 @@ class AiMiddle
 {
 
     protected LogAi $log;
+    protected bool $isCall;
 
     public function __construct()
     {
         $this->log = new LogAi(isType: false);
+        $this->isCall = false;
     }
 
     /**
@@ -27,6 +28,11 @@ class AiMiddle
     {
         try {
             return $next($step)->then(function (StepResponse $response) {
+
+                if($this->isCall) {
+                    throw new \Exception("Si è verificata un eccezione: il sistema ha invocato due volte la stessa funzione.");
+                }
+
                 $FinishReason = $response->finishReason;
                 $Tools = $response->toolCalls;
                 if (count($Tools) === 0 && $FinishReason !== FinishReason::Stop) {
@@ -39,10 +45,12 @@ class AiMiddle
                 $this->log->insert('Tools: ' . implode("; ", $nameTools));
                 $this->log->insert('Finish Reason: ' . $FinishReason->value);
 
-                echo ">Reason: " . $FinishReason->value . "\n";
-                echo ">Tools: " . implode("; ", $nameTools) . "\n";
-
-
+                if($FinishReason->value === 'stop') {
+                    echo ">Assistant: \n{$response->text}\n";
+                }
+                if($FinishReason->value === 'tool_calls' && array_key_exists(FnTool::class, $nameTools)) {
+                    $this->isCall = true;
+                }
                 return $response;
             });
         } catch (\Exception $exception) {

@@ -71,13 +71,6 @@ class BaseTool implements Tool
                     ]);
                     continue;
                 }
-                if ($dataset->count() > 1) {
-                    $dataset = $dataset->filter(function($i) use($dataQta) {
-                        $qtaTotal = $i->quantita_scaffale + $i->quantita_magazzino;
-                        return $qtaTotal >= $dataQta;
-                    });
-                }
-
                 $dataset->each(function ($row) use($dataQta,$dataProduct, &$globalCollection) {
                     $qtaTotal = $row->quantita_scaffale + $row->quantita_magazzino;
                     $validRequest =$dataQta <= $qtaTotal;
@@ -111,7 +104,7 @@ class BaseTool implements Tool
             }
             $response[] = "Di seguito i dati:";
             $response [] = "\n".$globalCollection->toPrettyJson();
-            Cache::put($this->custom_id, $globalCollection, Carbon::now()->addMinutes(5));
+            Cache::put($this->custom_id, $globalCollection->toJson(), Carbon::now()->addMinutes(5));
 
             $str_response = implode(" ", $response);
             $this->log->insert('Base tool response :'.$str_response);

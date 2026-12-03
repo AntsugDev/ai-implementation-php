@@ -37,22 +37,19 @@ class FnTool implements Tool
     public function handle(Request $request): Stringable|string
     {
         try {
-            $get = Cache::get($this->custom_id);
-            if(!is_null($get)){
-                $filter = $get->filter(fn($f) => !$f['error']);
-                $nr_preventivi = $filter->count();
-                $dati = $filter->toPrettyJson();
-                $response =  "Sono stati estratti solamanete i prodotti che hanno passato la verifica (nr.{$nr_preventivi}) e sono pronti per la generazione dei preventivi possibili:\n{$dati}";
+
+            if(Cache::has($this->custom_id)) {
+                $get = json_decode(Cache::get($this->custom_id));
+                $filter =array_values(array_filter($get, fn($f) => !$f->error));
+                $nr_preventivi = count($filter);
+                $json = json_encode($filter, JSON_PRETTY_PRINT);
+                $response =  "Sono stati estratti solamanete i prodotti che hanno passato la verifica (nr.{$nr_preventivi}) e sono pronti per il preventivo:\n{$json}";
                 $this->log->insert("FnTool response: " .$response."\n");
                 Cache::forget($this->custom_id);
                 return $response;
-            }else {
-                echo 'prco diod';
-                throw new \Exception("Non ci sono i dati necessari per creare il preventivo");
             }
-
+            else return 'Eccezione:Non ci sono gli elementi necessari per definire i preventivi.';
         } catch (\Exception $exception) {
-            dd($exception);
             return $exception->getMessage();
         }
     }
