@@ -40,6 +40,7 @@ class BaseTool implements Tool
      */
     public function handle(Request $request): Stringable|string
     {
+        $response = "";
         try {
             $data = $request->validate([
                 'products' => 'required|array|min:1',
@@ -93,25 +94,24 @@ class BaseTool implements Tool
                 });
 
             }
-            $response = [
-                "Per i prodotti richiesti è stata verificata la presenza in catalogo e se le quantità sono sufficienti."
-            ];
-            if ($globalCollection->filter(fn($i) => $i['error'])->count() > 0){
-                $response[] = "Risultano alcuni prodotti non presenti nel catalogo o presenti, ma le quantità disponibili sono inferiori a quelle richieste";
-            }
-            else {
-                $response[] = "L'esito è positivo.";
-            }
-            $response[] = "Di seguito i dati:";
-            $response [] = "\n".$globalCollection->toPrettyJson();
+            $response = $globalCollection->toPrettyJson();
             Cache::put($this->custom_id, $globalCollection->toJson(), Carbon::now()->addMinutes(5));
 
-            $str_response = implode(" ", $response);
-            $this->log->insert('Base tool response :'.$str_response);
-
-            return  $str_response;
         } catch (\Exception $exception) {
-            return $exception->getMessage();
+            $response =  json_encode([
+                "status" => 500,
+                "error" => true,
+                "note" => "Eccezione BaseTool: {$exception->getMessage()}"
+            ], JSON_PRETTY_PRINT);
+        } finally {
+            if ($response == "")
+                $response =  json_encode([
+                    "status" => 500,
+                    "error" => true,
+                    "note" => "Eccezione BaseTool: Impossibile procedere"], JSON_PRETTY_PRINT);
+
+            $this->log->insert('Base tool response :'.$response);
+            return  $response;
         }
     }
 
