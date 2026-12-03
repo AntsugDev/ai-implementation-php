@@ -31,7 +31,13 @@ class AiMiddle
                 $FinishReason = $response->finishReason;
                 $Tools = $response->toolCalls;
                 if (count($Tools) === 0 && $FinishReason !== FinishReason::Stop) {
-                    throw new \Exception("Non esiste alcuna funzione da invocare, in quanto la richiesta non contiene i dati necessari");
+                    return json_encode(
+                        [
+                            "status" => 401,
+                            "error" => true,
+                            "note" => "Blocco middleware:Non esiste alcuna funzione da invocare, in quanto la richiesta non contiene i dati necessari"
+                        ], JSON_PRETTY_PRINT
+                    );
                 }
                 $nameTools = [];
                 array_map(function ($item) use (&$nameTools) {
@@ -40,12 +46,18 @@ class AiMiddle
                 $this->log->insert('Tools: ' . implode("; ", $nameTools));
                 $this->log->insert('Finish Reason: ' . $FinishReason->value);
 
-                if($FinishReason->value === 'stop') {
+                if ($FinishReason->value === 'stop') {
                     echo ">Assistant: \n{$response->text}\n";
                 }
-                if($FinishReason->value === 'tool_calls' && in_array('FnTool',$nameTools, true)) {
-                    if($this->isCall) {
-                        throw new \Exception("Si è verificata un eccezione: il sistema ha invocato due volte la stessa funzione.");
+                if ($FinishReason->value === 'tool_calls' && in_array('FnTool', $nameTools, true)) {
+                    if ($this->isCall) {
+                        return json_encode(
+                            [
+                                "status" => 401,
+                                "error" => true,
+                                "note" => "Blocco middleware:Si è verificata un eccezione: il sistema ha invocato due volte la stessa funzione."
+                            ], JSON_PRETTY_PRINT
+                        );
                     }
                     $this->isCall = true;
                 }
