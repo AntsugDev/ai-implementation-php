@@ -48,7 +48,7 @@ class AiMiddle
                 if($FinishReason->value === 'stop') {
                     echo ">Assistant: \n{$response->text}\n";
                 }
-                if($FinishReason->value === 'tool_calls' && array_key_exists(FnTool::class, $nameTools)) {
+                if($FinishReason->value === 'tool_calls' && in_array($nameTools,'FnTool')) {
                     $this->isCall = true;
                 }
                 return $response;
