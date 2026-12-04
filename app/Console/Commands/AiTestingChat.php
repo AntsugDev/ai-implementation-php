@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Ai\Agents\BaseAgent;
+use App\Ai\Utility\Chat;
+use App\Ai\Utility\ManagementApprove;
 use App\Ai\Utility\ReadResponse;
 use App\Models\DatasetModel;
 use App\Models\User;
@@ -33,7 +35,7 @@ class AiTestingChat extends Command
     {
         try {
             echo "Start ... \n";
-
+            $user = User::where('email', 'admin@admin.com')->first();
             $log = new LogAi(isType: false);
             $count = DatasetModel::query()->count();
             if ($count === 0) {
@@ -51,49 +53,31 @@ class AiTestingChat extends Command
                 $questions = new Collection();
                 $questions->push($onlyQuestion);
             }
-
-            $id = str_shuffle(Carbon::now()->timestamp . Str::replace('-', '', Str::uuid7()->toString()));
             $rTest = new ProgressBar(new ConsoleOutput(), $questions->count());
-            $user = User::where('email', 'admin@admin.com')->first();
-            $agent = new BaseAgent($id, $log);
-            $questions->each(function ($question) use (&$rTest, $log, $id, $user, $agent) {
-                echo ">User:\t {$question}\n";
+
+            // todo inizio lavori agente ....
+
+            $agent = new BaseAgent($log);
+            $chat = new Chat(id: null, newMsg: null, class_agent: $agent, user: $user);
+            $agent->setCustomId($chat->generate_id());
+
+            $questions->each(function ($question) use (&$rTest, $log, $user, $agent, &$chat) {
                 $log->start();
-                $log->insert("User:\t{$question}");
-                $response = $agent
-                    ->forUser($user)
-                    ->prompt($question);
-                $conversationId = $response->conversationId;
-                $log->insert("conversationId:\t{$conversationId}");
-                $log->insert("Response:\t{$response}");
+                echo ">\tUser:\t{$question}\n";
+                $chat->setNewMsg($question);
+                $response = $chat->chat_user();
+                $chat->setId($response->conversationId);
                 $read = new ReadResponse($response);
-                echo $read->msg();
+
                 $choice = $this->choice("Seleziona una scelta(Verrano mostrati i totali):", $read->choice());
                 $anagrafica = $this->ask('Indicami Nome e Cognome a cui instestare l\'ordine: ');
                 $indirizzo = $this->ask('Indicami l\'indirizzo completo dell\'ordine:  ');
                 $newMsg = $read->new_message($choice, [$anagrafica, $indirizzo]);
-                echo ">User:\t {$newMsg}\n";
-                $log->insert("User:\t{$newMsg}");
-                $response = $agent->continue($conversationId, as: $user)->prompt($newMsg);
-                $decisions =[];
-                if ($response->hasPendingApprovals()) {
-                    foreach ($response->pendingApprovals as $approval) {
-                        $log->insert("Approval id:\t{$approval->id}");
-                        $confirm_question = ReadResponse::conferma_ordine($approval->arguments);
-                        $confirm = $this->confirm($confirm_question, true);
-
-                        $decisions[$approval->id] = $confirm
-                            ? Decision::approve()
-                            : Decision::reject('Ordine non approvato');
-                    }
-
-                    $log->insert("Decision:\t" . json_encode($decisions));
-                    if (count($decisions) === 0) throw new \Exception("Nessun decisione trovata");
-                    $response = $agent
-                        ->continue($conversationId, as: $user)
-                        ->prompt(Decisions::from($decisions));
-                    $log->insert("Response:\t{$response}");
-                }
+                $chat->setNewMsg($newMsg);
+                echo ">\tUser:\t{$newMsg}\n";
+                $response = $chat->run();
+                (new ManagementApprove(isApproved: $response->hasPendingApprovals(), listApproved: $response->pendingApprovals, user: $user, class_agent: $agent, id: $chat->getConversationId()))
+                    ->run();
                 $log->end();
                 $rTest->advance();
             });

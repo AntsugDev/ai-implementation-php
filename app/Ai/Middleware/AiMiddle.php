@@ -28,7 +28,9 @@ class AiMiddle
     public function handle(PendingStep $step, Closure $next)
     {
         try {
+            $this->log->insert('Step: ' . $step->number);
             return $next($step)->then(function (StepResponse $response) {
+                echo ">\tAssistant:\t{$response->text}\n";
                 $FinishReason = $response->finishReason;
                 $Tools = $response->toolCalls;
                 if (count($Tools) === 0 && $FinishReason !== FinishReason::Stop) {
@@ -46,11 +48,6 @@ class AiMiddle
                 }, $Tools);
                 $this->log->insert('Tools: ' . implode("; ", $nameTools));
                 $this->log->insert('Finish Reason: ' . $FinishReason->value);
-
-                if ($FinishReason->value === 'stop') {
-                    $read = new ReadResponse(json_encode($response->structured,true));
-                    echo ">Assistant: \n{$read->msg()}\n";
-                }
                 if ($FinishReason->value === 'tool_calls' && in_array('FnTool', $nameTools, true)) {
                     if ($this->isCall) {
                         return json_encode(

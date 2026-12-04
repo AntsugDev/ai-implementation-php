@@ -43,13 +43,18 @@ class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware, HasS
 {
     use Promptable,RemembersConversations;
 
-    protected string $custom_id;
+    protected ?string $custom_id;
     protected LogAi $log;
 
-    public function __construct(string $custom_id, LogAi $logAi)
+    public function __construct(LogAi $logAi,?string $custom_id = null)
     {
         $this->custom_id = $custom_id;
         $this->log = $logAi;
+    }
+
+    public function setCustomId(?string $custom_id): void
+    {
+        $this->custom_id = $custom_id;
     }
 
 
