@@ -110,7 +110,6 @@ class BaseTool implements Tool
                     "error" => true,
                     "note" => "Eccezione BaseTool: Impossibile procedere"], JSON_PRETTY_PRINT);
 
-            $this->log->insert('Base tool response :'.$response);
             return  $response;
         }
     }

@@ -17,9 +17,9 @@ class ManagementApprove extends AbstractGeneralAi
     protected array|Collection $listApproved;
     protected ?string $rejectStatus;
 
-    public function __construct(bool $isApproved,array|Collection $listApproved,User $user, $class_agent,string|int|null $id = null,?string $rejectStatus = null)
+    public function __construct(bool $isApproved, array|Collection $listApproved, User $user, $class_agent, string|int|null $id = null, ?string $rejectStatus = null)
     {
-        parent::__construct($class_agent,$id,$user);
+        parent::__construct($class_agent, $id, $user);
         $this->isApproved = $isApproved;
         $this->listApproved = $listApproved;
         $this->decisions = [];
@@ -35,26 +35,25 @@ class ManagementApprove extends AbstractGeneralAi
                 default:
                     throw new \Exception("Niente da conferma");
             }
-        }catch (\Exception $exception){
+        } catch (\Exception $exception) {
             throw $exception;
         }
 
     }
 
-    public function run(...$arguments) {
+    public function run(...$arguments)
+    {
         try {
-            if (!$this->isApproved) {
-                return true;
+            if ($this->isApproved) {
+                foreach ($this->listApproved as $key => $approval) {
+                    $confirm = $this->switch_confirmation(($key + 1), $approval->arguments);
+                    $this->decisions[$approval->id] = $confirm
+                        ? Decision::approve()
+                        : Decision::reject($this->rejectStatus);
+                }
+                return (new Chat(id: $this->id, newMsg: $this->getDecisions(), class_agent: $this->class_agent, user: $this->user))->run();
             }
-
-            foreach ($this->listApproved as $key => $approval){
-                $confirm = $this->switch_confirmation(($key+1), $approval->arguments);
-                $this->decisions[$approval->id] = $confirm
-                    ? Decision::approve()
-                    : Decision::reject( $this->rejectStatus );
-            }
-            return (new Chat(id: $this->id,newMsg:$this->getDecisions(),class_agent: $this->class_agent,user: $this->user))->run();
-        }catch (\Exception $exception){
+        } catch (\Exception $exception) {
             throw $exception;
         }
     }

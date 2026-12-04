@@ -5,7 +5,6 @@ namespace App\Ai\Tools;
 use App\Models\Ordini;
 use App\Utility\LogAi;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Facades\Cache;
 use Laravel\Ai\Concerns\InteractsWithApprovals;
 use Laravel\Ai\Contracts\Approvable;
 use Laravel\Ai\Contracts\Tool;

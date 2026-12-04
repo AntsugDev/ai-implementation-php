@@ -28,9 +28,13 @@ class AiMiddle
     public function handle(PendingStep $step, Closure $next)
     {
         try {
-            $this->log->insert('Step: ' . $step->number);
-            return $next($step)->then(function (StepResponse $response) {
-                echo ">\tAssistant:\t{$response->text}\n";
+            $number = intval($step->number);
+            $this->log->insert('Step: ' . $number);
+            return $next($step)->then(function (StepResponse $response) use ($number) {
+                $testo = json_decode($response->text)?->message ?? $response->text;
+                if ($number >= 2)
+                    echo ">\tAssistant:\t{$testo}\n";
+                else echo "Wait ... \t";
                 $FinishReason = $response->finishReason;
                 $Tools = $response->toolCalls;
                 if (count($Tools) === 0 && $FinishReason !== FinishReason::Stop) {
