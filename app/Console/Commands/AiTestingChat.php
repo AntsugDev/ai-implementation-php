@@ -76,8 +76,8 @@ class AiTestingChat extends Command
                 $chat->setNewMsg($newMsg);
                 echo ">\tUser:\t{$newMsg}\n";
                 $response = $chat->run();
-                (new ManagementApprove(isApproved: $response->hasPendingApprovals(), listApproved: $response->pendingApprovals, user: $user, class_agent: $agent, id: $chat->getConversationId()))
-                    ->run();
+                $response = (new ManagementApprove(isApproved: $response->hasPendingApprovals(), listApproved: $response->pendingApprovals, user: $user, class_agent: $agent, id: $chat->getConversationId()))
+                    ->run($this);
                 $log->end();
                 $rTest->advance();
             });

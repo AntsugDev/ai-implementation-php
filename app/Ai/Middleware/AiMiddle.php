@@ -32,10 +32,10 @@ class AiMiddle
             $this->log->insert('Step: ' . $number);
             return $next($step)->then(function (StepResponse $response) use ($number) {
                 $testo = json_decode($response->text)?->message ?? $response->text;
-                if ($number >= 2)
-                    echo ">\tAssistant:\t{$testo}\n";
-                else echo "Wait ... \t";
                 $FinishReason = $response->finishReason;
+                if ($FinishReason->value === 'stop')
+                    echo ">\tAssistant:\t{$testo}\n";
+                else echo "Wait ... \n";
                 $Tools = $response->toolCalls;
                 if (count($Tools) === 0 && $FinishReason !== FinishReason::Stop) {
                     return json_encode(

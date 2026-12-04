@@ -46,7 +46,7 @@ class ManagementApprove extends AbstractGeneralAi
         try {
             if ($this->isApproved) {
                 foreach ($this->listApproved as $key => $approval) {
-                    $confirm = $this->switch_confirmation(($key + 1), $approval->arguments);
+                    $confirm = $arguments[0]->confirm($this->switch_confirmation(($key + 1), $approval->arguments));
                     $this->decisions[$approval->id] = $confirm
                         ? Decision::approve()
                         : Decision::reject($this->rejectStatus);
@@ -54,6 +54,7 @@ class ManagementApprove extends AbstractGeneralAi
                 return (new Chat(id: $this->id, newMsg: $this->getDecisions(), class_agent: $this->class_agent, user: $this->user))->run();
             }
         } catch (\Exception $exception) {
+            dd($exception);
             throw $exception;
         }
     }
