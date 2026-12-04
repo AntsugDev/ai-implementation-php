@@ -6,12 +6,15 @@ use App\Models\Ordini;
 use App\Utility\LogAi;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Cache;
+use Laravel\Ai\Concerns\InteractsWithApprovals;
+use Laravel\Ai\Contracts\Approvable;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 use Stringable;
 
-class FinalTool implements Tool
+class FinalTool implements Tool, Approvable
 {
+    use InteractsWithApprovals;
 
     protected LogAi $log;
     protected string $custom_id;
@@ -42,7 +45,6 @@ class FinalTool implements Tool
                 "anagrafica" => "required|string",
                 "data_ordini" => "required|array",
             ]);
-
             $anagrafica = json_encode(explode(',', $data['anagrafica']));
             $ordine = Ordini::create([
                 "data_ordini" => json_encode($data['data_ordini']),
@@ -91,4 +93,6 @@ class FinalTool implements Tool
             ]))->required(),
         ];
     }
+
+
 }

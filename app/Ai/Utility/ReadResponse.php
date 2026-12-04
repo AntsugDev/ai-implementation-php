@@ -54,7 +54,7 @@ class ReadResponse
             $preventivi = $this->read(1);
             $choice = [];
             array_map(function ($item) use (&$choice) {
-                $choice[] = number_format($item['totale_preventivo'], 2) . " €";
+                $choice[] = number_format($item['totale_preventivo'], 2) . " €({$item['id_preventivo']})";
             }, $preventivi);
 
             return $choice;
@@ -73,11 +73,11 @@ class ReadResponse
         }
     }
 
-    protected function __filter(float $choice)
+    protected function __filter(int $choice)
     {
         try {
             $preventivi = $this->read(2);
-            $filtered = array_values(array_filter($preventivi, fn($i) => floatval($i['totale_preventivo']) == $choice));
+            $filtered = array_values(array_filter($preventivi, fn($i) => $i['id_preventivo'] == $choice));
             if (count($filtered) > 0)
                 return $filtered[0];
             else throw new \Exception("Eccezione: La soluzione scelta non esiste");
@@ -91,13 +91,33 @@ class ReadResponse
     {
 
         try {
-            $convert_choice = $this->__filter(floatval(trim(str_replace('€', '', $choice))));
-            $oggetto = json_encode($convert_choice['oggetti_preventivo'],true);
+            $convert_choice = $this->__filter(intval(str_replace(')', '', str_replace('(', '', explode('€', $choice)[1]))));
+            $oggetto = json_encode($convert_choice['oggetti_preventivo'], true);
             return "Ho scelto il preventivo nr. {$convert_choice['id_preventivo']}({$oggetto}). Il preventivo dovrà essere creato per la seguente anagrafica:" . implode(', ', $anagrafica);
         } catch (\Exception $e) {
             throw $e;
         }
 
+    }
+
+    public static function conferma_ordine(array $arguments)
+    {
+        try {
+            $anagrafica = $arguments['anagrafica'];
+            $ordine = "";
+            $totale = 0;
+            array_map(function ($item) use (&$ordine, &$totale) {
+                $totale .= floatval($item['totale_riga']);
+                $prezzo = number_format(floatval($item['prezzo_unitario']), 2) . " €";
+                $tRiga = number_format(floatval($item['totale_riga']), 2) . " €";
+                $ordine .= "-\t{$item['nome']}\t\t{$item['quantita']}*{$prezzo} = {$tRiga}€\n";
+            }, $arguments['data_ordini']);
+
+            return "Confermi il seguente ordine:\n {$ordine} \n per un totale di :{$totale}, da spedire a {$anagrafica}? S/N";
+
+        } catch (\Exception $e) {
+            throw $e;
+        }
     }
 
 

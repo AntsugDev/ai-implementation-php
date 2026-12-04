@@ -15,6 +15,8 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Laravel\Ai\Approvals\Decision;
+use Laravel\Ai\Approvals\Decisions;
 use Laravel\Ai\Enums\Lab;
 use Laravel\Prompts\Output\ConsoleOutput;
 use Symfony\Component\Console\Helper\ProgressBar;
@@ -52,9 +54,9 @@ class AiTestingChat extends Command
 
             $id = str_shuffle(Carbon::now()->timestamp . Str::replace('-', '', Str::uuid7()->toString()));
             $rTest = new ProgressBar(new ConsoleOutput(), $questions->count());
-            $user = User::where('email','admin@admin.com')->first();
+            $user = User::where('email', 'admin@admin.com')->first();
             $agent = new BaseAgent($id, $log);
-            $questions->each(function ($question) use (&$rTest, $log, $id,$user, $agent) {
+            $questions->each(function ($question) use (&$rTest, $log, $id, $user, $agent) {
                 echo ">User:\t {$question}\n";
                 $log->start();
                 $log->insert("User:\t{$question}");
@@ -64,16 +66,31 @@ class AiTestingChat extends Command
                 $conversationId = $response->conversationId;
                 $log->insert("conversationId:\t{$conversationId}");
                 $log->insert("Response:\t{$response}");
-                $read =new ReadResponse($response);
+                $read = new ReadResponse($response);
                 echo $read->msg();
-                $choice = $this->choice("Seleziona una scelta(Verrano mostrati i totali):",$read->choice());
+                $choice = $this->choice("Seleziona una scelta(Verrano mostrati i totali):", $read->choice());
                 $anagrafica = $this->ask('Indicami Nome e Cognome a cui instestare l\'ordine: ');
                 $indirizzo = $this->ask('Indicami l\'indirizzo completo dell\'ordine:  ');
-                $newMsg = $read->new_message($choice,[$anagrafica, $indirizzo]);
+                $newMsg = $read->new_message($choice, [$anagrafica, $indirizzo]);
                 echo ">User:\t {$newMsg}\n";
                 $log->insert("User:\t{$newMsg}");
-                $response = $agent->continue($conversationId, as:$user)->prompt($newMsg);
-                $log->insert("Response:\t{$response}");
+                $response = $agent->continue($conversationId, as: $user)->prompt($newMsg);
+                if ($response->hasPendingApprovals()) {
+                    foreach ($response->pendingApprovals as $approval) {
+                        $log->insert("Approval id:\t{$approval->id}");
+                        $confirm_question = ReadResponse::conferma_ordine($approval->arguments);
+                        $confirm = $this->confirm($confirm_question, true);
+
+                        $decisions[$approval->id] = $confirm
+                            ? Decision::approve()
+                            : Decision::reject('Ordine non approvato');
+                        $log->insert("Decision:\t" . json_encode($decisions));
+                        $response = $agent
+                            ->continue($conversationId, as: $user)
+                            ->prompt(Decisions::from($decisions));
+                        $log->insert("Response:\t{$response}");
+                    }
+                }
                 $log->end();
                 $rTest->advance();
             });
