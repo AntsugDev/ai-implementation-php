@@ -1,9 +1,62 @@
-@import 'tailwindcss';
+html,
+body,
+#app {
+    min-height: 100%;
+}
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+.chat-page {
+    box-sizing: border-box;
+    min-height: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+.chat-card {
+    width: 100%;
+    max-width: 960px;
+    height: min(680px, calc(100vh - 112px));
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.message-row {
+    display: flex;
+    margin-bottom: 12px;
+}
+
+.message-row.user {
+    justify-content: flex-end;
+}
+
+.message-bubble {
+    max-width: 80%;
+}
+
+.message-bubble.user {
+    background: rgb(var(--v-theme-primary));
+    color: white;
+}
+
+.empty-chat {
+    color: rgba(var(--v-theme-on-surface), 0.6);
+    text-align: center;
+    padding-top: 40px;
+}
+
+@media (max-width: 600px) {
+    .chat-page {
+        min-height: calc(100vh - 56px);
+    }
+
+    .chat-card {
+        height: calc(100vh - 88px);
+    }
 }
