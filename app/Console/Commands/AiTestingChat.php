@@ -75,6 +75,7 @@ class AiTestingChat extends Command
                 echo ">User:\t {$newMsg}\n";
                 $log->insert("User:\t{$newMsg}");
                 $response = $agent->continue($conversationId, as: $user)->prompt($newMsg);
+                $decisions =[];
                 if ($response->hasPendingApprovals()) {
                     foreach ($response->pendingApprovals as $approval) {
                         $log->insert("Approval id:\t{$approval->id}");
@@ -84,13 +85,14 @@ class AiTestingChat extends Command
                         $decisions[$approval->id] = $confirm
                             ? Decision::approve()
                             : Decision::reject('Ordine non approvato');
-                        $log->insert("Decision:\t" . json_encode($decisions));
-                        $response = $agent
-                            ->continue($conversationId, as: $user)
-                            ->prompt(Decisions::from($decisions));
-                        $log->insert("Response:\t{$response}");
                     }
                 }
+                $log->insert("Decision:\t" . json_encode($decisions));
+                if(count($decisions) === 0) throw new \Exception("Nessun decisione trovata");
+                $response = $agent
+                    ->continue($conversationId, as: $user)
+                    ->prompt(Decisions::from($decisions));
+                $log->insert("Response:\t{$response}");
                 $log->end();
                 $rTest->advance();
             });
