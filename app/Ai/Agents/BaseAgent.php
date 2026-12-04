@@ -70,15 +70,6 @@ class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware, HasS
         return $str_instructions;
     }
 
-    /**
-     * Get the list of messages comprising the conversation so far.
-     *
-     * @return Message[]
-     */
-    public function messages(): iterable
-    {
-        return [];
-    }
 
     /**
      * Get the tools available to the agent.

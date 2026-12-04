@@ -86,13 +86,14 @@ class AiTestingChat extends Command
                             ? Decision::approve()
                             : Decision::reject('Ordine non approvato');
                     }
+
+                    $log->insert("Decision:\t" . json_encode($decisions));
+                    if (count($decisions) === 0) throw new \Exception("Nessun decisione trovata");
+                    $response = $agent
+                        ->continue($conversationId, as: $user)
+                        ->prompt(Decisions::from($decisions));
+                    $log->insert("Response:\t{$response}");
                 }
-                $log->insert("Decision:\t" . json_encode($decisions));
-                if(count($decisions) === 0) throw new \Exception("Nessun decisione trovata");
-                $response = $agent
-                    ->continue($conversationId, as: $user)
-                    ->prompt(Decisions::from($decisions));
-                $log->insert("Response:\t{$response}");
                 $log->end();
                 $rTest->advance();
             });
