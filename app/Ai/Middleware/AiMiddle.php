@@ -3,6 +3,7 @@
 namespace App\Ai\Middleware;
 
 use App\Ai\Tools\FnTool;
+use App\Ai\Utility\ReadResponse;
 use App\Utility\LogAi;
 use Closure;
 use Laravel\Ai\Gateway\StepResponse;
@@ -47,7 +48,8 @@ class AiMiddle
                 $this->log->insert('Finish Reason: ' . $FinishReason->value);
 
                 if ($FinishReason->value === 'stop') {
-                    echo ">Assistant: \n{$response->text}\n";
+                    $read = new ReadResponse(json_encode($response->structured,true));
+                    echo ">Assistant: \n{$read->msg()}\n";
                 }
                 if ($FinishReason->value === 'tool_calls' && in_array('FnTool', $nameTools, true)) {
                     if ($this->isCall) {
