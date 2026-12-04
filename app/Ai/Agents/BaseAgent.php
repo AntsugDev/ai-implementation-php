@@ -4,8 +4,10 @@ namespace App\Ai\Agents;
 
 use App\Ai\Middleware\AiMiddle;
 use App\Ai\Tools\BaseTool;
+use App\Ai\Tools\FinalTool;
 use App\Ai\Tools\FnTool;
 use App\Utility\LogAi;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Model;
 use Laravel\Ai\Attributes\Provider;
@@ -13,6 +15,7 @@ use Laravel\Ai\Concerns\RemembersConversations;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\Conversational;
 use Laravel\Ai\Contracts\HasMiddleware;
+use Laravel\Ai\Contracts\HasStructuredOutput;
 use Laravel\Ai\Contracts\HasTools;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Enums\Lab;
@@ -21,6 +24,7 @@ use Laravel\Ai\Messages\Message;
 use Laravel\Ai\PendingStep;
 use Laravel\Ai\Promptable;
 use Laravel\Ai\Providers\Tools\ProviderTool;
+use Laravel\Ai\Responses\StructuredAgentResponse;
 use Stringable;
 
 const instructions = [
@@ -29,12 +33,13 @@ const instructions = [
     "Una volta verificato per ogni prodotto sia presente a catalogo e che le quantità richieste sia sufficienti, genera il preventivo.",
     "Dai dati dell'elaborazione, per lo stesso prodotto potrebbero essere presenti più righe; in questo caso, genera il preventivo per tutte le possibili soluzioni.",
     "Lo scopo è generare tanti preventi con tutti i prodotto richiesti, in modo da esporre il costo totale",
-    "Se nelle risposte delle funzionalità, trovi Eccezione o Stop, non continuare e termina con una risposta che contenga l'eccezione."
+    "Se nelle risposte delle funzionalità, trovi Eccezione o Stop, non continuare e termina con una risposta che contenga l'eccezione.",
+    "Una volta definiti i preventivi, aspetta la scelta dell'utente per proseguire e creare l'ordine."
 ];
 
 #[Provider(Lab::DeepSeek)]
 #[Model('deepseek-flash')]
-class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware
+class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware, HasStructuredOutput
 {
     use Promptable,RemembersConversations;
 
@@ -72,17 +77,7 @@ class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware
      */
     public function messages(): iterable
     {
-        $messages = [];
-        $this->log->insert("MESSAGES() INVOCATO");
-
-        $this->log->insert("Numero messaggi: " . count($messages));
-
-        foreach ($messages as $message) {
-            $this->log->insert(
-                "Role: {$message->role} | Content: {$message->content}"
-            );
-        }
-        return $messages;
+        return [];
     }
 
     /**
@@ -95,6 +90,37 @@ class BaseAgent  implements Agent, Conversational, HasTools, HasMiddleware
         return [
             new BaseTool($this->custom_id),
             new FnTool($this->custom_id),
+            new FinalTool($this->custom_id)
         ];
     }
+
+
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'status' => $schema->string()
+                ->enum(['completed', 'awaiting_selection', 'error'])
+                ->required(),
+
+            'message' => $schema->string()
+                ->required(),
+
+            'preventivi' => $schema->array()
+                    ->items($schema->object([
+                        'id_preventivo' => $schema->integer()->required(),
+                        'totale_preventivo' => $schema->number()->required(),
+                        'oggetti_preventivo' => $schema->array()
+                            ->items($schema->object([
+                                'nome' => $schema->string()->required(),
+                                'quantita' => $schema->integer()->required(),
+                                "marca" => $schema->string()->nullable(),
+                                'prezzo_unitario' => $schema->string()->required(),
+                                'totale_riga' => $schema->string()->required(),
+                            ]))
+                            ->required(),
+                    ]))
+                    ->required(),
+        ];
+    }
+
 }

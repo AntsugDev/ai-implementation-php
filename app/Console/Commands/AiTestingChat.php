@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Ai\Agents\BaseAgent;
+use App\Ai\Utility\ReadResponse;
 use App\Models\DatasetModel;
+use App\Models\User;
 use App\Utility\Dataset;
 use App\Utility\LogAi;
 use Carbon\Carbon;
@@ -50,15 +52,28 @@ class AiTestingChat extends Command
 
             $id = str_shuffle(Carbon::now()->timestamp . Str::replace('-', '', Str::uuid7()->toString()));
             $rTest = new ProgressBar(new ConsoleOutput(), $questions->count());
-            $questions->each(function ($question) use (&$rTest, $log, $id) {
+            $user = User::where('email','admin@admin.com')->first();
+            $agent = new BaseAgent($id, $log);
+            $questions->each(function ($question) use (&$rTest, $log, $id,$user, $agent) {
                 echo ">User:\t {$question}\n";
                 $log->start();
                 $log->insert("User:\t{$question}");
-                $response = (new BaseAgent($id, $log))
-                    ->forParticipant((object)["custom_id" => $id])
+                $response = $agent
+                    ->forUser($user)
                     ->prompt($question);
-                dd($response);
-                $log->insert("Assistant:\n{$response}");
+                $conversationId = $response->conversationId;
+                $log->insert("conversationId:\t{$conversationId}");
+                $log->insert("Response:\t{$response}");
+                $read =new ReadResponse($response);
+                echo $read->msg();
+                $choice = $this->choice("Seleziona una scelta(Verrano mostrati i totali):",$read->choice());
+                $anagrafica = $this->ask('Indicami Nome e Cognome a cui instestare l\'ordine: ');
+                $indirizzo = $this->ask('Indicami l\'indirizzo completo dell\'ordine:  ');
+                $newMsg = $read->new_message($choice,[$anagrafica, $indirizzo]);
+                echo ">User:\t {$newMsg}\n";
+                $log->insert("User:\t{$newMsg}");
+                $response = $agent->continue($conversationId, as:$user)->prompt($newMsg);
+                $log->insert("Response:\t{$response}");
                 $log->end();
                 $rTest->advance();
             });

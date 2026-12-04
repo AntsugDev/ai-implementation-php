@@ -42,7 +42,6 @@ class FnTool implements Tool
                 $get = json_decode(Cache::get($this->custom_id));
                 $filter = array_values(array_filter($get, fn($f) => !$f->error));
                 $response = json_encode($filter, JSON_PRETTY_PRINT);
-                Cache::forget($this->custom_id);
             } else $response =  json_encode([
                 "status" => 500,
                 "error" => true,
