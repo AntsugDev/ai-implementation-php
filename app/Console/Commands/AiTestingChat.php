@@ -84,7 +84,6 @@ class AiTestingChat extends Command
             $rTest->finish();
 
         } catch (\Exception $exception) {
-            dd($exception);
             echo "Eccezione: " . $exception->getMessage();
         }
     }
