@@ -25,7 +25,8 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-
+out
+./out
 public/conn_ds.php
 ./public/conn_ds.php
 
