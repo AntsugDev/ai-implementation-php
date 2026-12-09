@@ -25,11 +25,13 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-ai-implementation
-./ai-implementation
+
 public/conn_ds.php
 ./public/conn_ds.php
 
 # Project exclude paths
 /storage/app/
 /storage/framework/
+
+ai-implementation.sql
+ai-implementation.db
