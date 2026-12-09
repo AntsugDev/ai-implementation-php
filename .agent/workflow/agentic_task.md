@@ -62,5 +62,87 @@ Se anche quest'ultimo passagio non porta a esiti positivi, allora il processo do
 - **PreEnd**: il risultato della funzione 4, viene rimandato a LLM per la fase finale
 - **End**: stato finale
 
+---
+
+---
 
 
+### Regola: ricerca e sostituzione dei prodotti equivalenti
+
+In caso di disponibilità insufficiente del prodotto richiesto, l'agente deve cercare autonomamente nel catalogo uno o più prodotti alternativi equivalenti, con l'obiettivo di soddisfare integralmente la quantità richiesta dall'utente.
+
+Un prodotto può essere considerato equivalente esclusivamente se rispetta la categoria merceologica, la tipologia, la composizione e le caratteristiche fondamentali del prodotto originale.
+
+**Vincoli obbligatori:**
+- La categoria e la tipologia del prodotto devono rimanere invariate.
+- La composizione e le caratteristiche fondamentali devono essere compatibili con il prodotto richiesto.
+- Non sono ammesse sostituzioni che alterino le caratteristiche essenziali del prodotto (ad esempio, pasta integrale al posto di pasta di semola di grano duro).
+- La marca può variare liberamente.
+- Il prezzo può variare e deve essere considerato nella successiva fase di generazione e confronto dei preventivi.
+- Il formato delle confezioni può variare, purché la quantità complessiva richiesta venga rispettata.
+- È consentito combinare più marche e prodotti equivalenti per raggiungere la quantità richiesta.
+
+**Autonomia:**
+
+L'agente può effettuare autonomamente la ricerca, la sostituzione e la combinazione dei prodotti equivalenti, senza richiedere preventivamente l'autorizzazione dell'utente.
+
+L'autonomia riguarda esclusivamente la composizione della soluzione e la generazione dei preventivi. La creazione effettiva dell'ordine rimane subordinata all'approvazione esplicita dell'utente.
+
+
+# System
+
+- Ruolo: agente per la gestione degli acquisti.
+- Goal: preparare il miglior ordine possibile in base alla richiesta dell'utente e alla disponibilità del magazzino.
+- Regole: ricerca di prodotti equivalenti, mantenimento delle quantità, possibilità di combinare marche.
+- Autonomia: ricerca, sostituzione e composizione dei preventivi.
+- Limitazioni: non può creare un ordine senza approvazione.
+
+### Regola: completamento del Goal e disponibilità dei preventivi
+
+Il Goal è considerato raggiunto quando l'agente individua almeno una soluzione d'acquisto valida che soddisfi integralmente le richieste dell'utente e tutti i vincoli obbligatori definiti.
+
+Non è necessario generare più preventivi per considerare completata la fase di preparazione dell'acquisto.
+
+**Comportamento previsto:**
+- Se vengono individuate più soluzioni valide, l'agente le confronta e seleziona quella migliore secondo i criteri di ottimizzazione definiti.
+- Se viene individuata una sola soluzione valida, l'agente la considera sufficiente e procede alla presentazione del preventivo.
+- Se non viene individuata alcuna soluzione valida, il Goal non è raggiunto e l'agente deve valutare eventuali strategie alternative consentite dalle regole operative.
+- Se nessuna strategia consente di soddisfare i vincoli obbligatori, l'agente deve comunicare all'utente l'impossibilità di completare la richiesta.
+
+Il raggiungimento del Goal nella fase di preparazione non autorizza automaticamente la creazione dell'ordine, che rimane subordinata all'approvazione esplicita dell'utente.
+
+### Regola: ottimizzazione e selezione del miglior preventivo
+
+L'agente deve confrontare i preventivi validi attraverso un sistema di valutazione multi-criterio basato su pesi fissi, definiti preventivamente a livello applicativo.
+
+I criteri iniziali e i relativi pesi sono:
+
+| Criterio | Peso |
+|---|---:|
+| Prezzo | 50% |
+| Marca | 30% |
+| Quantità | 20% |
+| **Totale** | **100%** |
+
+Ogni preventivo riceve un punteggio da 0 a 100 per ciascun criterio. Il punteggio complessivo viene calcolato mediante una media ponderata.
+
+**Vincoli e modalità operative:**
+- La quantità richiesta deve essere sempre soddisfatta integralmente. È un vincolo obbligatorio e non può essere compensato dagli altri punteggi.
+- Il criterio quantità valuta la precisione della quantità proposta rispetto a quella richiesta.
+- Il criterio marca valuta la corrispondenza alle marche preferite o richieste, nel rispetto delle regole di equivalenza.
+- Il criterio prezzo favorisce il preventivo economicamente più conveniente.
+- Il preventivo con il punteggio complessivo più alto viene selezionato come soluzione migliore.
+- In caso di punteggio equivalente, viene privilegiato il preventivo con il prezzo totale inferiore.
+
+I pesi rimangono fissi nella prima versione del progetto. La possibilità di modificarli dinamicamente in base alle preferenze dell'utente potrà essere introdotta in una successiva evoluzione.
+
+
+Ciclo operativo
+1. Riceve la richiesta e crea l'Agent State.
+2. Interpreta la richiesta e definisce il Goal.
+3. Crea i task e le relative dipendenze.
+4. Esegue i task disponibili.
+5. Registra risultati ed eventuali errori.
+6. Valuta se il Goal è stato raggiunto.
+7. Se necessario, crea nuovi task o modifica il piano.
+8. Termina oppure attende un intervento umano.
